@@ -10,9 +10,33 @@ LOCAL_BIB=wspr-papers-journal.bib
 TEXMF_BIB=/Users/will/texmf/bibtex/bib/wspr.bib
 
 help:
-	@echo "scholar    - run Google Scholar report"
+	@echo "site       - build the website into site/"
+	@echo "find       - list papers missing from this repo (ORCID, OpenAlex, Crossref)"
+	@echo "check      - check the data for inconsistencies (offline)"
+	@echo "check-dois - as above, and look up every DOI"
+	@echo "scholar    - run Google Scholar report (Scholar often blocks cloud machines)"
 	@echo "csv-conf   - regenerate wspr-papers-conf.csv from BibTeX"
 	@echo "install    - install req'd packages"
+
+.PHONY: help site find check check-dois scholar csv-conf install doi title local
+
+site:
+	python3 scripts/csv_to_html.py \
+	  --title "WSPR Publications" \
+	  --scholar-user-id kxCnpPEAAAAJ \
+	  --tab "Journal Papers" wspr-papers-journal.csv \
+	  --tab "Conference Papers" wspr-papers-conf.csv \
+	  --theses "Theses" wspr-theses.bib \
+	  --out site/index.html
+
+find:
+	python3 scripts/update_pubs.py find
+
+check:
+	python3 scripts/update_pubs.py check
+
+check-dois:
+	python3 scripts/update_pubs.py check --online
 
 scholar:
 	uv run scripts/scholar_sync.py --user-id kxCnpPEAAAAJ --update-scholar-id
@@ -23,7 +47,9 @@ csv-conf:
 
 install:
 	@echo "Installing poppler for pdftotext:"
-	brew install poppler
+	@if command -v pdftotext >/dev/null; then echo "already installed"; \
+	elif command -v brew >/dev/null; then brew install poppler; \
+	else apt-get install -y poppler-utils; fi
 
 doi: ${REPORTS_DIR}/${RMS_FILENAME}.txt
 	egrep -o '10\.[0-9]{4,9}/[-._;()/:A-Za-z0-9]+' ${REPORTS_DIR}/${RMS_FILENAME}.txt | sort -u > ${REPORTS_DIR}/doi-rms.txt
@@ -61,8 +87,8 @@ local:
 	  echo "$$only_texmf"; \
 	fi
 
-${REPORTS_DIR}/${RMS_FILENAME}.txt:
+${REPORTS_DIR}/${RMS_FILENAME}.txt: | ${REPORTS_DIR}
 	pdftotext ${EXT_DIR}/${RMS_FILENAME}.pdf ${REPORTS_DIR}/${RMS_FILENAME}.txt
 
 ${REPORTS_DIR}:
-	makedir -p ${REPORTS_DIR}
+	mkdir -p ${REPORTS_DIR}
