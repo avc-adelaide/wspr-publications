@@ -6,9 +6,10 @@
   python3 scripts/update_pubs.py find               # list works missing from this repo
   python3 scripts/update_pubs.py add 10.1234/abcd --to journal --key smith2026-jsv
 
-`find` asks ORCID, OpenAlex and Crossref for works linked to the ORCID iD and
-writes the ones not already here to reports/candidates.csv. It never edits the
-data: review the list, then `add` the real ones. Works to leave out for good go
+`find` reads the public university profile (which is fed by Aurora) and asks
+ORCID, OpenAlex and Crossref for works linked to the ORCID iD. It writes the
+ones not already here to reports/candidates.csv, and also lists the papers here
+that the profile lacks. It never edits the data: review the list, then `add` the real ones. Works to leave out for good go
 in ignored-works.txt (one DOI or title per line).
 """
 
@@ -31,6 +32,11 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ORCID = "0000-0001-7351-8378"
+PROFILE = "https://researchers.adelaide.edu.au/profile/will.robertson"
+# Profile sections to read, and the type to report for each. The others
+# (posters, datasets, software, media, ...) are not tracked in this repo.
+PROFILE_SECTIONS = {"Journals": "journal-article", "Book Chapters": "book-chapter",
+                    "Conference Papers": "conference-paper"}
 JOURNAL_CSV = Path("wspr-papers-journal.csv")
 JOURNAL_BIB = Path("wspr-papers-journal.bib")
 CONF_CSV = Path("wspr-papers-conf.csv")
@@ -183,7 +189,43 @@ def from_crossref(orcid: str) -> list[dict[str, str]]:
             return works
 
 
-SOURCES = {"orcid": from_orcid, "openalex": from_openalex, "crossref": from_crossref}
+def parse_profile(page: str) -> list[dict[str, str]]:
+    """Read the citation tables of a researchers.adelaide.edu.au profile page."""
+    works = []
+    # Splitting on the accordion headings gives [before, name, body, name, body, ...].
+    parts = re.split(r"accordion-button[^>]*>\s*([^<]+?)\s*</button>", page)
+    sections = {html.unescape(n): b.split("</table>")[0]
+                for n, b in zip(parts[1::2], parts[2::2])}
+    for section, kind in PROFILE_SECTIONS.items():
+        rows = re.findall(r"<tr[^>]*>(.*?)</tr>", sections.get(section, ""), re.S)
+        for row in rows:
+            # APA style: Authors (Year). Title. <i>Journal</i>, ...  or  Title. In Book ...
+            cite = re.search(r"<span>(.*?\((\d{4})[^)]*\)\.\s*(.*?))</span>", row, re.S)
+            if not cite:
+                if "<td" in row:
+                    raise ValueError(f"unrecognised citation in profile section {section}")
+                continue
+            if kind == "journal-article":
+                title, _, rest = cite[3].partition("<i>")
+                venue = rest.partition("</i>")[0]
+            else:
+                split = re.split(r"(?<=[.?!])\s+In\s+", cite[3], maxsplit=1)
+                title, venue = split[0], split[1] if len(split) > 1 else ""
+                venue = re.sub(r"^.*?\(Eds?\.\),\s*", "", venue).partition(" (pp.")[0]
+            doi = re.search(r'href="https?://(?:dx\.)?doi\.org/([^"]+)"', row)
+            works.append({"doi": html.unescape(doi[1]) if doi else "",
+                          "title": clean(title).rstrip("."), "year": cite[2],
+                          "venue": clean(venue), "type": kind})
+    if not any(w["type"] == "journal-article" for w in works):
+        raise ValueError("no journal papers found; the profile page layout may have changed")
+    return works
+
+
+def from_profile(_orcid: str) -> list[dict[str, str]]:
+    return parse_profile(fetch(PROFILE, "text/html"))
+
+
+SOURCES = {"profile": from_profile, "orcid": from_orcid, "openalex": from_openalex, "crossref": from_crossref}
 
 
 def merge_missing(found: dict[str, list[dict[str, str]]], dois: set[str],
@@ -238,6 +280,15 @@ def cmd_find(args: argparse.Namespace) -> int:
     for m in missing:
         print(f"  {m['year']}  [{m['type']}] {m['title']}\n"
               f"        {m['venue'] or '-'} | {m['doi'] or 'no DOI'} | {m['sources']}")
+    if "profile" in found:
+        dois = {norm_doi(w["doi"]) for w in found["profile"]} - {""}
+        titles = {norm_title(w["title"]) for w in found["profile"]}
+        absent = [r for p in (JOURNAL_CSV, CONF_CSV) for r in read_csv(p)[1]
+                  if norm_doi(r["DOI"]) not in dois and norm_title(r["Title"]) not in titles]
+        print(f"\n{len(absent)} in this repo but not on the university profile "
+              "(may need adding to Aurora):")
+        for r in absent:
+            print(f"  {r['Year']}  {r['Cite key']}: {r['Title']}")
     if failed:
         print(f"\nWARNING: list is incomplete, no answer from: {', '.join(failed)}",
               file=sys.stderr)

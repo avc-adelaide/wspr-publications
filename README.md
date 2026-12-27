@@ -21,8 +21,8 @@ Note that not all of these are as up-to-date as I would like.
 Everything runs with plain Python 3, on a laptop or in a cloud session
 (only `make scholar` needs `uv`).
 
-1. `make find` asks ORCID, OpenAlex and Crossref for papers that are not here yet, and writes them to `reports/candidates.csv`.
-   It does not edit the data. Expect some noise (preprints, datasets, corrections); put works to skip for good in `ignored-works.txt`, one DOI or title per line.
+1. `make find` reads the [university profile](https://researchers.adelaide.edu.au/profile/will.robertson) (fed by Aurora) and asks ORCID, OpenAlex and Crossref for papers that are not here yet. It writes them to `reports/candidates.csv`.
+   It also lists papers here that the profile is missing. It does not edit the data. Expect some noise (preprints, datasets, corrections); put works to skip for good in `ignored-works.txt`, one DOI or title per line.
 2. Add each real one by DOI. Journal papers go into both the CSV and `wspr-papers-journal.bib`:
 
        python3 scripts/update_pubs.py add 10.1234/abcd --to journal --key smith2026-jsv
@@ -34,4 +34,4 @@ Everything runs with plain Python 3, on a laptop or in a cloud session
 
 The PDF and Scholar ID columns are left blank by `add`. `make scholar` fills in Scholar IDs and lists what is on Scholar but not here in `reports/scholar-missing.csv`. It scrapes Google, which may block it at times.
 
-Steps 1, 2 and `make check-dois` need network access to `pub.orcid.org`, `api.openalex.org`, `api.crossref.org` and `doi.org`; `make scholar` needs `scholar.google.com`.
+Steps 1, 2 and `make check-dois` need network access to `researchers.adelaide.edu.au`, `pub.orcid.org`, `api.openalex.org`, `api.crossref.org` and `doi.org`; `make scholar` needs `scholar.google.com`.

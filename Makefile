@@ -11,7 +11,7 @@ TEXMF_BIB=/Users/will/texmf/bibtex/bib/wspr.bib
 
 help:
 	@echo "site       - build the website into site/"
-	@echo "find       - list papers missing from this repo (ORCID, OpenAlex, Crossref)"
+	@echo "find       - list papers missing from this repo (university profile, ORCID, ...)"
 	@echo "check      - check the data for inconsistencies (offline)"
 	@echo "check-dois - as above, and look up every DOI"
 	@echo "scholar    - run Google Scholar report and fill in Scholar IDs"
