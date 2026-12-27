@@ -257,6 +257,25 @@ def merge_missing(found: dict[str, list[dict[str, str]]], dois: set[str],
 
 # --- commands ----------------------------------------------------------------
 
+def write_issue(missing: list[dict[str, str]], seen_path: str, out_path: str) -> None:
+    """Write a Markdown issue body for works not mentioned in an earlier issue."""
+    seen = norm_title(Path(seen_path).read_text(encoding="utf-8")) if seen_path else ""
+    new = [m for m in missing if norm_title(m["title"]) not in seen]
+    print(f"\n{len(new)} of these not reported in an earlier issue")
+    if not new:
+        return
+    lines = ["These papers were found online but are not in this repository:", ""]
+    for m in new:
+        doi = f"https://doi.org/{m['doi']}" if m["doi"] else "no DOI"
+        lines.append(f"- [ ] **{m['title']}** ({m['year'] or 'no year'}, {m['type']}) "
+                     f"{(m['venue'] or 'Venue unknown').rstrip('.')}. {doi} (from {m['sources']})")
+    lines += ["", "See \"Updating the data\" in the README for how to add them. Each paper is "
+              "reported once, so closing this issue will not bring them back."]
+    # Break up @ so that a title can never notify a GitHub user.
+    Path(out_path).write_text("\n".join(lines).replace("@", "@\u200b") + "\n",
+                              encoding="utf-8")
+
+
 def cmd_find(args: argparse.Namespace) -> int:
     found, failed = {}, []
     for name, source in SOURCES.items():
@@ -280,6 +299,8 @@ def cmd_find(args: argparse.Namespace) -> int:
     for m in missing:
         print(f"  {m['year']}  [{m['type']}] {m['title']}\n"
               f"        {m['venue'] or '-'} | {m['doi'] or 'no DOI'} | {m['sources']}")
+    if args.issue_body:
+        write_issue(missing, args.seen, args.issue_body)
     if "profile" in found:
         dois = {norm_doi(w["doi"]) for w in found["profile"]} - {""}
         titles = {norm_title(w["title"]) for w in found["profile"]}
@@ -332,6 +353,9 @@ def cmd_add(args: argparse.Namespace) -> int:
         # Crossref sends one long line; put each field on its own.
         bibtex = re.sub(r",\s+(\w+)=(?=[{\w])", r",\n\t\1 = ", bibtex.strip())
         bibtex = re.sub(r"\s*\}$", "}", bibtex)
+        # BibTeX month macros have three letters, but Crossref sends e.g. "Sept".
+        bibtex = re.sub(r"(\bmonth = )([A-Za-z]{3})[a-z]*",
+                        lambda m: m[1] + m[2].lower(), bibtex)
         bibtex = re.sub(r"(\bpages = \{[^}\u2013]*)\u2013", r"\1--", bibtex)
 
     first = (work.get("author") or [{}])[0]
@@ -428,6 +452,10 @@ def main() -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     p = sub.add_parser("find", help="list works missing from this repo")
     p.add_argument("--orcid", default=ORCID)
+    p.add_argument("--issue-body", default="", metavar="FILE",
+                   help="write a GitHub issue body here if there is anything new")
+    p.add_argument("--seen", default="", metavar="FILE",
+                   help="text of earlier issues; works mentioned there are not reported again")
     p.set_defaults(func=cmd_find)
     p = sub.add_parser("add", help="add one work by DOI")
     p.add_argument("doi")

@@ -1,0 +1,49 @@
+name: Find new papers
+
+on:
+  schedule:
+    - cron: "17 2 3 * *" # 3rd of each month, around midday in Adelaide
+  workflow_dispatch:
+  pull_request: # dry run: searches, but never opens an issue
+    paths:
+      - "scripts/update_pubs.py"
+      - ".github/workflows/find-papers.yml"
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: find-papers-${{ github.event_name }}
+
+jobs:
+  find:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Collect earlier reports
+        run: gh issue list --label new-papers --state all --limit 1000 --json body --jq '.[].body' > seen.txt
+
+      - name: Search
+        id: search
+        run: python scripts/update_pubs.py find --seen seen.txt --issue-body issue.md
+
+      - name: Open an issue
+        # Still report what was found when one source failed.
+        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+        run: |
+          if [ -s issue.md ]; then
+            gh label create new-papers --description "Found by the monthly paper search" --force
+            gh issue create --title "New papers found ($(date +%Y-%m-%d))" --label new-papers --body-file issue.md
+          fi

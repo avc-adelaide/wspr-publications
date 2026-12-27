@@ -35,3 +35,10 @@ Everything runs with plain Python 3, on a laptop or in a cloud session
 The PDF and Scholar ID columns are left blank by `add`. `make scholar` fills in Scholar IDs and lists what is on Scholar but not here in `reports/scholar-missing.csv`. It scrapes Google, which may block it at times.
 
 Steps 1, 2 and `make check-dois` need network access to `researchers.adelaide.edu.au`, `pub.orcid.org`, `api.openalex.org`, `api.crossref.org` and `doi.org`; `make scholar` needs `scholar.google.com`.
+
+### Monthly check
+
+`.github/workflows/find-papers.yml` runs `find` on the 3rd of each month and opens an issue (label `new-papers`) if it finds something it has not reported before.
+If a source could not be read, the run fails and GitHub emails you.
+You can also start it from the repository's Actions tab.
+GitHub pauses scheduled workflows after 60 days without repository activity; re-enable it from the Actions tab if that happens.

@@ -40,3 +40,6 @@ Index,First Author Last Name,Year,Cite key,Title,Conference,DOI,Scholar ID
 40,Fang,2026,fang2026-internoise,Scaling Bellhop Acoustic Field Simulation Beyond RAM: A Disk-Cached Pipeline for Time-Reversal Underwater Field Visualisation,INTER-NOISE 2026,10.3397/in_2026_0283,
 41,Gom-os,2026,gomos2026-internoise,Room-Impulse Response Recording in Three Dimensions with an Autonomous Mobile Robot,INTER-NOISE 2026,10.3397/in_2026_0640,
 42,Robertson,2026,robertson2026-internoise,Introducing aubellhop: a modern Python interface to the Bellhop underwater acoustics ray tracing tool,INTER-NOISE 2026,10.3397/in_2026_0452,
+43,Cernev,2025,cernev2025a-iac,Developing Scalable Lunar Agriculture Systems to Facilitate Human Exploration,"76th International Astronautical Congress, IAC 2025",10.52202/083078-0030,
+44,Cernev,2025,cernev2025b-iac,Developing Resilient Lunar Energy Systems to Facilitate Human Exploration,"76th International Astronautical Congress, IAC 2025",10.52202/083089-0038,
+45,Subramaniam,2025,subramaniam2025-iac,Fully Neuromorphic Star Tracking for Spacecraft Jitter Mitigation,"76th International Astronautical Congress, IAC 2025",10.52202/083082-0075,
