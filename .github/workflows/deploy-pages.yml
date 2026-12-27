@@ -12,6 +12,7 @@ on:
       - "external/aurora-conf-papers.bib"
       - "scripts/csv_to_html.py"
       - "scripts/bib_to_csv.py"
+      - "Makefile"
       - ".github/workflows/deploy-pages.yml"
   workflow_dispatch:
 
@@ -37,14 +38,7 @@ jobs:
           python-version: "3.x"
 
       - name: Build static site
-        run: |
-          python scripts/csv_to_html.py \
-            --title "WSPR Publications" \
-            --scholar-user-id kxCnpPEAAAAJ \
-            --tab "Journal Papers" wspr-papers-journal.csv \
-            --tab "Conference Papers" wspr-papers-conf.csv \
-            --theses "Theses" wspr-theses.bib \
-            --out site/index.html
+        run: make site
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

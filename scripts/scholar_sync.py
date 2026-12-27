@@ -162,8 +162,10 @@ def read_csv(path: Path) -> tuple[list[str], list[dict[str, str]]]:
 
 
 def write_csv(path: Path, headers: list[str], rows: list[dict[str, str]]) -> None:
+    # Keep the file's existing line endings so diffs show only real changes.
+    eol = "\r\n" if path.exists() and b"\r\n" in path.read_bytes() else "\n"
     with path.open("w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=headers)
+        writer = csv.DictWriter(f, fieldnames=headers, lineterminator=eol)
         writer.writeheader()
         writer.writerows(rows)
 
