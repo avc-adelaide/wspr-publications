@@ -281,6 +281,7 @@ def cmd_add(args: argparse.Namespace) -> int:
         # Crossref sends one long line; put each field on its own.
         bibtex = re.sub(r",\s+(\w+)=(?=[{\w])", r",\n\t\1 = ", bibtex.strip())
         bibtex = re.sub(r"\s*\}$", "}", bibtex)
+        bibtex = re.sub(r"(\bpages = \{[^}\u2013]*)\u2013", r"\1--", bibtex)
 
     first = (work.get("author") or [{}])[0]
     row = dict.fromkeys(headers, "")
