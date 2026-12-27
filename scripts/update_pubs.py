@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import difflib
 import html
 import io
 import json
@@ -26,6 +27,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ORCID = "0000-0001-7351-8378"
@@ -302,6 +304,35 @@ def cmd_add(args: argparse.Namespace) -> int:
     return 0
 
 
+def doi_problem(row: dict[str, str]) -> str:
+    """Look up a row's DOI; return a description of the problem, or ''."""
+    label, quoted = f"{row['Cite key']}: DOI {row['DOI']}", urllib.parse.quote(
+        norm_doi(row["DOI"]), safe="/")
+    try:
+        data = json.loads(fetch(f"https://doi.org/{quoted}",
+                                "application/vnd.citationstyles.csl+json"))
+    except (OSError, ValueError) as exc:
+        # Not every registrar serves metadata, so ask whether the DOI exists at all.
+        try:
+            fetch(f"https://doi.org/api/handles/{quoted}")
+        except urllib.error.HTTPError as handle_exc:
+            if handle_exc.code == 404:
+                return f"{label} does not exist"
+            return f"{label} could not be checked ({handle_exc})"
+        except OSError as handle_exc:
+            return f"{label} could not be checked ({handle_exc})"
+        print(f"note: {label} exists, but its title could not be checked ({exc})")
+        return ""
+    title = data.get("title") or ""
+    title = title[0] if isinstance(title, list) else title
+    a, b = norm_title(title), norm_title(row["Title"])
+    # Tolerate subtitles and British/American spelling.
+    if a and (a.startswith(b) or b.startswith(a)
+              or difflib.SequenceMatcher(None, a, b, autojunk=False).ratio() > 0.9):
+        return ""
+    return f"{label} is titled {clean(title)!r}"
+
+
 def cmd_check(args: argparse.Namespace) -> int:
     problems: list[str] = []
     journal, conf = read_csv(JOURNAL_CSV)[1], read_csv(CONF_CSV)[1]
@@ -327,22 +358,11 @@ def cmd_check(args: argparse.Namespace) -> int:
         problems.append(f"{key}: in {JOURNAL_BIB} but not in CSV")
 
     if args.online:
-        for r in journal + conf:
-            if not r["DOI"]:
-                continue
-            try:
-                # doi.org also covers DOIs registered outside Crossref (e.g. Zenodo).
-                data = json.loads(fetch(
-                    "https://doi.org/" + urllib.parse.quote(norm_doi(r["DOI"]), safe="/"),
-                    "application/vnd.citationstyles.csl+json"))
-            except (OSError, ValueError) as exc:
-                problems.append(f"{r['Cite key']}: DOI lookup failed: {r['DOI']} ({exc})")
-                continue
-            title = data.get("title") or ""
-            title = title[0] if isinstance(title, list) else title
-            a, b = norm_title(title), norm_title(r["Title"])
-            if not a or not (a.startswith(b) or b.startswith(a)):
-                problems.append(f"{r['Cite key']}: DOI {r['DOI']} is titled {clean(title)!r}")
+        with_doi = [r for r in journal + conf if r["DOI"]]
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            for problem in pool.map(doi_problem, with_doi):
+                if problem:
+                    problems.append(problem)
 
     print("\n".join(problems) if problems else "No problems found.")
     print(f"\n{len(journal)} journal papers, {len(conf)} conference papers, "

@@ -14,7 +14,7 @@ help:
 	@echo "find       - list papers missing from this repo (ORCID, OpenAlex, Crossref)"
 	@echo "check      - check the data for inconsistencies (offline)"
 	@echo "check-dois - as above, and look up every DOI"
-	@echo "scholar    - run Google Scholar report (Scholar often blocks cloud machines)"
+	@echo "scholar    - run Google Scholar report and fill in Scholar IDs"
 	@echo "csv-conf   - regenerate wspr-papers-conf.csv from BibTeX"
 	@echo "install    - install req'd packages"
 

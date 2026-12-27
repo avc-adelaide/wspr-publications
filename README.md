@@ -32,6 +32,6 @@ Everything runs with plain Python 3, on a laptop or in a cloud session
 3. `make check` looks for duplicates and CSV/BibTeX mismatches. `make check-dois` also looks up every DOI.
 4. `make site` builds `site/index.html` to preview. Pushing to `main` publishes it.
 
-The PDF and Scholar ID columns are left blank by `add`. `make scholar` fills in Scholar IDs, but Google often blocks cloud machines, so run it on a laptop.
+The PDF and Scholar ID columns are left blank by `add`. `make scholar` fills in Scholar IDs and lists what is on Scholar but not here in `reports/scholar-missing.csv`. It scrapes Google, which may block it at times.
 
-Steps 1, 2 and `make check-dois` need network access to `pub.orcid.org`, `api.openalex.org`, `api.crossref.org` and `doi.org`.
+Steps 1, 2 and `make check-dois` need network access to `pub.orcid.org`, `api.openalex.org`, `api.crossref.org` and `doi.org`; `make scholar` needs `scholar.google.com`.
